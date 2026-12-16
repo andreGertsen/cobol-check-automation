@@ -5,37 +5,51 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
   cobol-check:
+    name: Run COBOL Check
     runs-on: ubuntu-latest
 
     steps:
+      # Hent repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Installer Java
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
-          java-version: '11'
           distribution: temurin
+          java-version: '17'
 
-      - name: Install GNU COBOL
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gnucobol
-
+      # Installer Zowe CLI
       - name: Install Zowe CLI
         run: |
           npm install -g @zowe/cli
           zowe --version
 
-      - name: Verify environment
+      # Kontrollér at scripts findes
+      - name: Check script files
         run: |
-          java -version
-          cobc --version
-          zowe --version
+          echo "Checking repository files..."
+          pwd
+          ls -la
+          ls -la .github/scripts/
+          test -f .github/scripts/zowe_operations.sh
+          test -f .github/scripts/mainframe_operations.sh
 
+      # Kontrollér Bash-syntaks
+      - name: Validate shell scripts
+        run: |
+          bash -n .github/scripts/zowe_operations.sh
+          bash -n .github/scripts/mainframe_operations.sh
+
+      # Kør Zowe-opsætning og upload
       - name: Setup Mainframe Environment and Upload COBOL Check
         env:
           ZOWE_USERNAME: ${{ secrets.ZOWE_USERNAME }}
@@ -43,9 +57,11 @@ jobs:
           ZOWE_HOST: ${{ secrets.ZOWE_HOST }}
           ZOWE_PORT: ${{ secrets.ZOWE_PORT }}
         run: |
+          echo "Running Zowe operations..."
           chmod +x .github/scripts/zowe_operations.sh
-          .github/scripts/zowe_operations.sh
+          bash .github/scripts/zowe_operations.sh
 
+      # Kør COBOL Check på mainframe
       - name: Run COBOL Check on Mainframe
         env:
           ZOWE_USERNAME: ${{ secrets.ZOWE_USERNAME }}
@@ -53,5 +69,6 @@ jobs:
           ZOWE_HOST: ${{ secrets.ZOWE_HOST }}
           ZOWE_PORT: ${{ secrets.ZOWE_PORT }}
         run: |
+          echo "Running COBOL Check..."
           chmod +x .github/scripts/mainframe_operations.sh
-          .github/scripts/mainframe_operations.sh
+          bash .github/scripts/mainframe_operations.sh
